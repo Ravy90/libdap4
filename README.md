@@ -1,5 +1,51 @@
 # libdap4
+name: Build Khmer AI Story Recap PRO APK
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'KhmerAIStoryRecapPRO_Source.zip'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Source
+        uses: actions/checkout@v4
+
+      - name: Extract Project ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -q KhmerAIStoryRecapPRO_Source.zip -d extracted
+          cd extracted/KhmerAIStoryRecapPRO
+          ls -la
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        working-directory: extracted/KhmerAIStoryRecapPRO
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Khmer-AI-Story-Recap-PRO-APK
+          path: extracted/KhmerAIStoryRecapPRO/app/build/outputs/apk/debug/app-debug.apk
 ---
 
 [![Build Status](https://app.travis-ci.com/OPENDAP/libdap4.svg?token=sZ7AH1JNbtUbge4Y4gRA&branch=master&status=passed)](https://app.travis-ci.com/github/OPENDAP/libdap4)
