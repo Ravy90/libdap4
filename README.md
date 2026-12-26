@@ -1,6 +1,59 @@
 # libdap4name: Build Khmer AI Story Recap PRO APK
 
-on:
+on:import os, tempfile, time
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from google import genai
+from google.genai import types
+
+app = FastAPI(title="Khmer AI Story Recap PRO API")
+
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "Khmer AI Story Recap PRO"}
+
+@app.post("/summarize")
+async def summarize(video: UploadFile = File(...)):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise HTTPException(500, "GEMINI_API_KEY is not configured on server")
+    if not video.content_type or not video.content_type.startswith("video/"):
+        raise HTTPException(400, "Please upload a video file")
+    suffix = ".mp4"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as f:
+        path = f.name
+        while chunk := await video.read(1024 * 1024):
+            f.write(chunk)
+    client = genai.Client(api_key=api_key)
+    uploaded = None
+    try:
+        uploaded = client.files.upload(file=path)
+        # Wait until the uploaded video is ready for model processing.
+        for _ in range(60):
+            info = client.files.get(name=uploaded.name)
+            state = getattr(info, "state", None)
+            if str(state).upper().endswith("ACTIVE"):
+                break
+            if str(state).upper().endswith("FAILED"):
+                raise HTTPException(502, "AI provider could not process this video")
+            time.sleep(2)
+        response = client.models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+            contents=[
+                types.Part.from_uri(file_uri=uploaded.uri, mime_type=uploaded.mime_type),
+                "សូមវិភាគវីដេអូនេះ ហើយសរសេរសាច់រឿងសម្រាយជាភាសាខ្មែរធម្មជាតិ "
+                "តាមលំដាប់ព្រឹត្តិការណ៍។ កុំបង្កើតព័ត៌មានដែលមិនមានក្នុងវីដេអូ។ "
+                "កុំបង្ហាញចម្លើយជាភាសាផ្សេង។ សរសេរជាកថាខណ្ឌងាយស្រួលសម្រាប់អ្នកនិទាន។"
+            ],
+        )
+        return {"summary_km": response.text or "", "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash")}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, f"AI request failed: {type(exc).__name__}: {exc}")
+    finally:
+        try: os.unlink(path)
+        except OSError: pass
+
   workflow_dispatch:
   push:
     paths:
